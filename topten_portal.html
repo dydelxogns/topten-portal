@@ -597,7 +597,7 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 .map-search-item:hover{background:#f5f6fa;}
 .map-search-item .msi-region{color:var(--muted);font-size:11px;margin-left:6px;}
 .map-legend{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:16px;font-size:12px;color:var(--muted);flex-wrap:wrap;}
-.map-legend-bar{width:220px;height:10px;border-radius:5px;background:linear-gradient(90deg,#b71c1c 0%,#b71c1c 25%,#e53935 25%,#e53935 42.5%,#fbc02d 42.5%,#fbc02d 57.5%,#9ccc65 57.5%,#9ccc65 70%,#43a047 70%,#43a047 87.5%,#1b5e20 87.5%,#1b5e20 100%);}
+.map-legend-bar{width:220px;height:10px;border-radius:5px;background:linear-gradient(90deg,#b71c1c 0%,#b71c1c 25%,#e53935 25%,#e53935 50%,#2f7de1 50%,#2f7de1 75%,#0d47a1 75%,#0d47a1 100%);}
 #kakao-map{position:relative;width:100%;height:520px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.1);background:#eef0f4;display:flex;align-items:center;justify-content:center;overflow:hidden;}
 /* 첫 방문(캐시 없음)이라 매장 위치를 새로 조회하는 동안 지도가 텅 비어 보이지 않도록
    진행 상황을 알려주는 배지. 지도 조작을 막지 않게 pointer-events:none. */
@@ -931,6 +931,15 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 .dsx-lock input[type=password]{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:13px 14px;font-size:16px;outline:none;}
 .dsx-lock .err{color:var(--bad);font-size:13px;min-height:18px;text-align:center;}
 .dsx-lock label{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:6px;justify-content:center;}
+/* PC-SIDENAV (2026-12-02 요청): PC(가로 1024px 이상)에서는 탭을 왼쪽에 세로로 나열한다. 휴대폰·좁은 창은 기존 가로 탭 그대로. */
+@media(min-width:1024px){
+  nav{position:fixed;top:56px;left:0;bottom:0;width:208px;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding-top:10px;box-shadow:2px 0 8px rgba(0,0,0,.12);}
+  nav button{text-align:left;padding:14px 18px;font-size:14px;white-space:normal;line-height:1.35;border-bottom:none;border-left:4px solid transparent;}
+  nav button.active{border-left-color:var(--accent);}
+  .page{margin-left:calc(208px + max(0px, (100vw - 1508px) / 2));margin-right:auto;}   /* 남은 폭 가운데에 본문(최대 1300px) */
+  #page-desc{margin-left:208px;}
+  .dsx{min-height:calc(100vh - 56px);}
+}
 /* QA-BEGIN — 포털 도우미(질문 검색): 화면 오른쪽 아래에 떠 있는 버튼 + 채팅 창 */
 .qa-fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:190;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 16px;border:none;border-radius:26px;background:var(--accent2);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(15,52,96,.35);transition:transform .15s,box-shadow .15s;}
 .qa-fab:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,52,96,.42);}
@@ -1144,9 +1153,9 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
       <div class="map-search-results" id="map-search-results"></div>
     </div>
     <div class="map-legend">
-      <span>◀ 역성장</span>
+      <span>◀ 역신장</span>
       <div class="map-legend-bar"></div>
-      <span>성장 ▶</span>
+      <span>신장 ▶</span>
       <span style="margin-left:10px;color:#bbb;">(색: 월간 신장율(묶인 숫자는 평균) · 마커 클릭 시 매장 상세)</span>
     </div>
     <div class="map-tools-row">
@@ -1742,17 +1751,13 @@ function updateLabelVisibility(){
 }
 
 function growthMarkerColor(g){
-  // 예전엔 hue를 -30~+30% 구간에 연속적으로 매핑했는데, 실제 매장 신장율이 대부분
-  // 0~15% 사이에 몰려 있어서 색이 죄다 올리브(누리끼리한 연두)색으로 뭉쳐 구분이 안 됐다.
-  // 그래서 구간별로 뚜렷이 다른 색을 쓰는 계단식(discrete) 스케일로 바꾼다 —
-  // 인접 구간끼리도 색상(hue) 자체가 달라지도록 해서 눈으로 훨씬 잘 구분된다.
+  // 2026-12-02 요청: 역신장은 빨강, 신장은 파랑으로 단순하게 나눈다(예전: 빨강~노랑~초록 6단계).
+  // 폭이 큰 매장(±10% 이상)만 한 단계 짙게 해서 눈에 띄게 한다.
   if(g==null) return '#9aa0ab';
-  if(g <= -10) return '#b71c1c'; // 짙은 빨강: 심한 역성장
-  if(g <= -3)  return '#e53935'; // 빨강: 역성장
-  if(g <  3)   return '#fbc02d'; // 노랑: 보합
-  if(g <  8)   return '#9ccc65'; // 연두: 소폭 성장
-  if(g <  15)  return '#43a047'; // 초록: 성장
-  return '#1b5e20';              // 짙은 초록: 고성장
+  if(g <= -10) return '#b71c1c'; // 짙은 빨강: 역신장 10% 이상
+  if(g <  0)   return '#e53935'; // 빨강: 역신장
+  if(g <  10)  return '#2f7de1'; // 파랑: 신장
+  return '#0d47a1';              // 짙은 파랑: 신장 10% 이상
 }
 
 function getMarkerImage(color){
@@ -1869,7 +1874,7 @@ function renderMarkers(positions, noAddrCount){
     // 이러면 카카오의 내부 클릭 라우팅과 무관하게 항상 동작한다.
     kclusterer=new kakao.maps.MarkerClusterer({map:kmap, averageCenter:true, minLevel:7, disableClickZoom:true});
     // 클러스터 안에 묶인 매장들의 평균 신장율로 클러스터 마커 색을 칠한다.
-    // 개별 마커와 같은 빨강(역성장)~초록(성장) 그라데이션을 그대로 재사용(growthMarkerColor).
+    // 개별 마커와 같은 색 기준(역신장 빨강 / 신장 파랑)을 그대로 재사용(growthMarkerColor).
     kakao.maps.event.addListener(kclusterer, 'clustered', function(clusters){
       clusters.forEach(function(cluster){
         const ms=cluster.getMarkers();
