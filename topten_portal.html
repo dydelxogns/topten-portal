@@ -943,13 +943,6 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 .qa-hd button:hover{background:rgba(255,255,255,.14);color:#fff;}
 .qa-hd button.qa-on{background:rgba(255,255,255,.2);color:#fff;}
 .qa-hd button svg{width:18px;height:18px;}
-.qa-voice{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 12px;background:#fff;border-bottom:1px solid var(--border);font-size:12px;color:#556;}
-.qa-voice.qa-hide{display:none;}
-.qa-voice label{font-weight:700;flex:none;}
-.qa-voice select{flex:1;min-width:0;height:30px;border:1px solid var(--border);border-radius:8px;padding:0 6px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--text);}
-.qa-voice button{flex:none;height:30px;padding:0 10px;border:1px solid #cfd6e4;border-radius:8px;background:#fff;color:var(--accent2);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
-.qa-voice-note{flex-basis:100%;font-size:11.5px;color:#8a6d1a;line-height:1.45;}
-.qa-voice-note:empty{display:none;}
 .qa-body{flex:1;position:relative;overflow-y:auto;padding:14px 12px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
 .qa-ft{flex:none;display:flex;align-items:center;gap:6px;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--border);}
 .qa-ft input{flex:1;min-width:0;height:42px;border:1.5px solid var(--border);border-radius:21px;padding:0 16px;font-size:14px;font-family:inherit;outline:none;background:#fff;color:var(--text);}
@@ -1421,12 +1414,6 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
     <button type="button" onclick="QA.close()" aria-label="닫기">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
-  </div>
-  <div class="qa-voice qa-hide" id="qaVoiceRow">
-    <label for="qaVoice">목소리</label>
-    <select id="qaVoice" onchange="QA.setVoice(this.value)"></select>
-    <button type="button" onclick="QA.testVoice()">들어보기</button>
-    <div class="qa-voice-note" id="qaVoiceNote"></div>
   </div>
   <div class="qa-body" id="qaBody"></div>
   <form class="qa-ft" id="qaForm" onsubmit="return QA.submit(event)" autocomplete="off">
@@ -5302,42 +5289,23 @@ const QA=(function(){
   function vScore(v){ const g=vGender(v); let n=0; if(g==='m') n+=100; if(vNatural(v)) n+=20;
     if(/injoon/i.test(v.name)) n+=5; else if(/hyunsu/i.test(v.name)) n+=3; else if(/sunhi/i.test(v.name)) n+=4; else if(/한국의/.test(v.name)) n+=10; else if(/yuna|유나/i.test(v.name)) n+=6;
     if(/heami/i.test(v.name)) n-=10; return n; }
-  function vLabel(v){ const g=vGender(v); if(isGuideVoice(v)) return '남자 · InJoon (가이드 영상과 같은 목소리)';
-    const nm=v.name.replace(/^Microsoft\s+/,'').replace(/Multilingual/,'').replace(/\s*Online \(Natural\)/,'').replace(/\s*\(Natural\)/i,'').replace(/\s*-\s*Korean \(Korea\)/,'').replace(/Android Speech Recognition and Synthesis from Google\s*/,'').trim();
-    return (g==='m'?'남자 · ':g==='f'?'여자 · ':'')+nm+(vNatural(v)?' (자연스러움)':''); }
   let voices=[], voiceName=null;
-  // 말 속도: POP 자동화 가이드 영상의 내레이션을 재 보니 문장 안에서 초당 약 6.7음절(짧은 쉼 포함)이었다(2026-12-02 측정).
-  // 목소리마다 기본 속도가 달라서, 실제로 읽는 데 걸린 시간을 재어 그 목소리의 기본 속도를 알아낸 뒤 영상 속도에 맞게 조절한다.
-  // 가이드 영상의 실제 설정(2026-12-02 제작 스크립트 '가이드영상_만들기.py'에서 확인): 목소리 ko-KR-InJoonNeural, 속도 +6%.
-  // 엣지의 'Microsoft InJoon Online (Natural)'이 바로 그 목소리라서, 이 목소리일 때는 재지 않고 영상과 같은 1.06배로 읽는다.
-  const SPEED_TARGET=6.7, RATE_MIN=0.9, RATE_MAX=1.3, RATE_FIRST=1.08, RATE_INJOON=1.06;
+  // 말 속도(2026-12-02 정리): 가이드 영상은 ko-KR-InJoonNeural 목소리에 속도 +6%로 만들었다('가이드영상_만들기.py').
+  // 엣지의 'Microsoft InJoon Online (Natural)'이 바로 그 목소리라서 이때만 영상과 같은 1.06배로 읽는다.
+  // 다른 목소리(아이폰 유나 등)는 그 목소리의 기본 속도 그대로 읽는다 — 영상 속도에 맞춰 빠르게 했더니 유나는 급하게 들린다는 의견이 있어 되돌림.
+  const RATE_INJOON=1.06;
   const isGuideVoice=v=>!!v&&/injoon/i.test(v.name);
-  let vBase={}; try{ vBase=JSON.parse(localStorage.getItem('topten_qa_vbase')||'{}')||{}; }catch(e){ vBase={}; }
-  const sylCount=t=>(t.match(/[가-힣]/g)||[]).length+(t.match(/\d/g)||[]).length*1.5+(t.match(/[a-z]/gi)||[]).length*0.8;
-  function curRate(){ const v=curVoice(), b=v&&vBase[v.name]; if(isGuideVoice(v)) return RATE_INJOON; return b?Math.max(RATE_MIN,Math.min(RATE_MAX,SPEED_TARGET/b)):RATE_FIRST; }
-  function learnRate(name,syl,sec,rate){   // 숫자가 적고 충분히 긴 문장만 잰다
-    if(!name||/injoon/i.test(name)||syl<14||sec<1) return; const base=syl/sec/rate; if(!(base>3&&base<11)) return;
-    vBase[name]=vBase[name]?(vBase[name]*0.6+base*0.4):base; try{ localStorage.setItem('topten_qa_vbase',JSON.stringify(vBase)); }catch(e){}
-  }
+  function curRate(){ return isGuideVoice(curVoice())?RATE_INJOON:1; }
+  try{ localStorage.removeItem('topten_qa_vbase'); localStorage.removeItem('topten_qa_voice'); }catch(e){}   // 예전 설정 기록 정리
   function loadVoices(){
     if(!canSpeak()) return;
     let all=[]; try{ all=speechSynthesis.getVoices()||[]; }catch(e){}
     const seen={};   // 아이폰은 같은 목소리를 두 번 돌려준다(소리는 같음) → 이름이 같으면 하나만
     voices=all.filter(v=>/^ko([-_]|$)/i.test(v.lang||'')).filter(v=>{ if(seen[v.name]) return false; seen[v.name]=1; return true; }).sort((a,b)=>vScore(b)-vScore(a));
-    const sel=$('qaVoice'), note=$('qaVoiceNote'); if(!sel) return;
-    let saved=null; try{ saved=localStorage.getItem('topten_qa_voice'); }catch(e){}
-    voiceName=(saved&&voices.some(v=>v.name===saved))?saved:(voices[0]?voices[0].name:null);
-    sel.innerHTML=voices.map(v=>'<option value="'+esc(v.name)+'"'+(v.name===voiceName?' selected':'')+'>'+esc(vLabel(v))+'</option>').join('');
-    sel.disabled=!voices.length;
-    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    if(note) note.textContent=!voices.length?'이 기기에는 한국어 목소리가 없어 기본 목소리로 읽습니다.'
-      :(voices.some(v=>vGender(v)==='m')?''
-      :(ios?'아이폰·아이패드에서는 기본 목소리('+voices[0].name+')만 쓸 수 있습니다. 남자 목소리는 PC 엣지(Edge)에서 고를 수 있습니다.'
-      :(voices.some(v=>vGender(v)==='')?'이름만으로는 남자 목소리인지 알 수 없습니다. 목록에서 고른 뒤 ‘들어보기’로 확인해 주세요.'
-        :'이 브라우저에는 한국어 남자 목소리가 없습니다. PC에서는 엣지(Edge)로 열면 자연스러운 남자 목소리(InJoon)를 고를 수 있습니다.')));
+    // 목소리 고르기 화면은 없앴다(2026-12-02 요청: PC는 InJoon, 아이폰은 유나로 고정). 점수가 가장 높은 목소리를 자동으로 쓴다.
+    voiceName=voices[0]?voices[0].name:null;
   }
   const curVoice=()=>voices.find(v=>v.name===voiceName)||voices[0]||null;
-  function setVoice(n){ voiceName=n; try{ localStorage.setItem('topten_qa_voice',n); }catch(e){} testVoice(); }
   // 화면용 글자를 말하듯이 바꾼다: 3,638백만원 → 36억 3800만원, 2031-10-07 → 2031년 10월 7일, -13% → 마이너스 13퍼센트
   function spAmt(n){ const neg=n<0; n=Math.abs(n); const e=Math.floor(n/100), r=n%100; return (neg?'마이너스 ':'')+(n===0?'0':(e?e+'억'+(r?' '+(r*100)+'만':''):(n*100)+'만'))+'원'; }
   function speechText(t){
@@ -5362,17 +5330,14 @@ const QA=(function(){
       // 문장마다 나눠 읽는다(문장 사이에 쉼이 생기고, 긴 글이 중간에 끊기는 크롬 문제도 피함)
       speechText(t).split(/\.\s+/).map(x=>x.replace(/\.$/,'').trim()).filter(Boolean).forEach(x=>{
         const u=new SpeechSynthesisUtterance(x), r=curRate(); if(v){ u.voice=v; u.lang=v.lang; } else u.lang='ko-KR'; u.rate=r; u.pitch=1;
-        if(v&&(x.match(/\d/g)||[]).length<=2){ let t0=0; u.onstart=()=>{ t0=Date.now(); }; u.onend=()=>{ if(t0) learnRate(v.name,sylCount(x),(Date.now()-t0)/1000-0.15,r); }; }
         speechSynthesis.speak(u); });
     }catch(e){}
   }
   function speak(t){ if(ttsOn) speakNow(t); }
-  const HELLO='읽어주기를 켰습니다. 물어보신 내용을 소리로 답해 드리겠습니다.';
-  function testVoice(){ speakNow('안녕하세요, 포털 도우미입니다. 매장 실적과 기본정보를 사이트 자료에서 찾아 답해 드리겠습니다. 주간 실적은 3,638백만원이고, 신장율은 +12%입니다.'); }
-  function setTts(on){ ttsOn=!!on; const b=$('qaTts'), l=$('qaTtsLbl'), r=$('qaVoiceRow'); if(b) b.classList.toggle('qa-on',ttsOn); if(l) l.textContent=ttsOn?'읽어주기 켬':'읽어주기 끔';
-    if(r) r.classList.toggle('qa-hide',!ttsOn); if(ttsOn) loadVoices();
+  function setTts(on){ ttsOn=!!on; const b=$('qaTts'), l=$('qaTtsLbl'); if(b) b.classList.toggle('qa-on',ttsOn); if(l) l.textContent=ttsOn?'읽어주기 켬':'읽어주기 끔';
+    if(ttsOn) loadVoices();
     try{ localStorage.setItem('topten_qa_tts',ttsOn?'1':'0'); }catch(e){} if(!ttsOn) stopSpeak(); }
-  function toggleTts(){ setTts(!ttsOn); if(ttsOn) speakNow(HELLO); }   // 켤 때 한마디 읽으면서 그 목소리의 속도를 잰다
+  function toggleTts(){ setTts(!ttsOn); }
 
   document.addEventListener('DOMContentLoaded',function(){
     try{
@@ -5384,7 +5349,7 @@ const QA=(function(){
       document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('qaPanel').classList.contains('qa-hide')&&!document.getElementById('modal-overlay').classList.contains('open')) close(); });
     }catch(e){ console.error('QA init:',e); }
   });
-  return {open:open,close:close,reset:reset,submit:submit,mic:mic,toggleTts:toggleTts,setVoice:setVoice,testVoice:testVoice,ask:ask,_parse:parse,_answer:answer,_speechText:speechText,_loadVoices:loadVoices,_voice:()=>voiceName,_rate:curRate};
+  return {open:open,close:close,reset:reset,submit:submit,mic:mic,toggleTts:toggleTts,ask:ask,_parse:parse,_answer:answer,_speechText:speechText,_loadVoices:loadVoices,_voice:()=>voiceName,_rate:curRate};
 })();
 // QA-END
 </script>
