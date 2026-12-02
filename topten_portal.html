@@ -1014,8 +1014,8 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 .qa-h4{margin-top:11px;font-size:12.5px;font-weight:800;color:#1a2436;}
 
 @media(max-width:600px){
-  .qa-fab{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));height:54px;width:54px;padding:0;justify-content:center;border-radius:50%;}
-  .qa-fab span{display:none;}
+  /* 휴대폰에서도 글자를 함께 보여준다(아이콘만 있으면 작아서 눈에 안 띈다는 의견, 2026-12-02) */
+  .qa-fab{right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));height:54px;padding:0 20px 0 16px;border-radius:27px;font-size:16px;gap:8px;box-shadow:0 8px 22px rgba(15,52,96,.45);}
   .qa-fab svg{width:24px;height:24px;}
   .qa-panel{right:0;bottom:0;left:0;top:0;width:100%;max-width:none;height:100%;height:100dvh;border-radius:0;border:none;}
   .qa-ft input{font-size:16px;}   /* 아이폰에서 입력할 때 화면이 확대되지 않게 */
@@ -4753,6 +4753,8 @@ const QA=(function(){
       o[p+'_actual']=has?sum:null; o[p+'_growth']=prev>0?(cur-prev)/prev*100:null; });
     return o;
   }
+  // 음성 문장 도우미(가이드 영상 말투): “주간 실적은 1억 2200만원이고, 신장율은 42퍼센트입니다”
+  function sayPerf(lbl,a,g){ if(a==null) return lbl+' 실적 자료는 없습니다'; return lbl+' 실적은 '+amtW(a)+(g!=null?'이고, 신장율은 '+pct1(g)+'입니다':'입니다'); }
   function unknownNote(sp){ return sp.unknown.length?['‘'+esc(sp.unknown.join('’, ‘'))+'’은(는) 알아듣지 못해 빼고 답했습니다.']:[]; }
 
   // ── 1·2. 매장 실적 / 기본정보 ──────────────────────────────────────────────
@@ -4795,28 +4797,29 @@ const QA=(function(){
       body+='<div class="qa-foot">'+esc(s.floor||'-')+' · '+areaStr(s)+' · 오픈 '+esc(s.open_date||'-')+' · 계약 종료 '+esc(s.contract_end||'-')+'</div>';
     }
     // 음성: 물어본 항목만 말한다(2026-12-02 요청 — 면적·계약 종료일을 물었는데 주간 실적을 읽던 문제)
+    // 음성: 물어본 항목만, POP 자동화 가이드 영상의 말투(“~입니다”, “~습니다”로 끝나는 짧은 문장)로 말한다
     function sayStore(){
       const o=[], d=s.contract_end?Math.round((new Date(s.contract_end)-new Date())/86400000):null;
-      if(ik.area) o.push('면적은 '+(s.area_py>0?Math.round(s.area_py)+'평'+(s.area_sales>0?', 영업면적은 '+Math.round(s.area_sales)+'평':''):'자료 없음'));
-      if(ik.floor) o.push('층은 '+(s.floor||'자료 없음'));
-      if(ik.open) o.push('오픈일은 '+(s.open_date||'자료 없음'));
-      if(ik.contract) o.push('계약 종료일은 '+(s.contract_end?s.contract_end+(d>0?', '+d+'일 남았습니다':(d===0?', 오늘입니다':', '+Math.abs(d)+'일 지났습니다')):'자료 없음'));
-      if(ik.fee) o.push('수수료 조건은 '+feeStr(s)+', 고정 조건은 '+fixedStr(s));
-      if(ik.deposit) o.push('보증금은 '+depStr(s));
-      if(ik.mgr) o.push('담당자는 '+(s.manager||'없음')+', 지역장은 '+(s.region_manager||'없음'));
-      if(ik.addr) o.push('주소는 '+(s.address||'자료 없음'));
-      if(ik.sm) o.push('점장은 '+(s.store_manager||'자료 없음')+(s.store_phone?', 전화번호는 '+String(s.store_phone).replace(/-/g,' '):''));
-      if(ik.type) o.push('채널 유형은 '+(s.cat1||'자료 없음'));
-      if(ik.reno) o.push('리뉴얼은 '+(s.reno_date||'이력 없음')+', 환경개선은 '+(s.env_date||'이력 없음'));
-      if(ik.kids) o.push(KIDS_RATIO[s.id]!=null?'키즈 비중은 '+rnd(KIDS_RATIO[s.id]*100)+'%':'키즈 비중 자료는 없습니다');
-      if(ik.avg) o.push('금년 월평균은 '+amtW(s.monthly_cur));
-      if(sp.rankAsk) o.push('순위는 '+PERF_STORES.length+'개 매장 중 '+(s.rank!=null?s.rank+'위':'자료 없음'));
+      if(ik.area) o.push(s.area_py>0?('면적은 '+Math.round(s.area_py)+'평'+(s.area_sales>0?'이고, 영업면적은 '+Math.round(s.area_sales)+'평입니다':'입니다')):'면적 자료는 없습니다');
+      if(ik.floor) o.push(s.floor?'층은 '+String(s.floor).replace(/[()]/g,' ').trim()+'입니다':'층 자료는 없습니다');
+      if(ik.open) o.push(s.open_date?'오픈일은 '+s.open_date+'입니다':'오픈일 자료는 없습니다');
+      if(ik.contract) o.push(s.contract_end?('계약 종료일은 '+s.contract_end+(d>0?'이고, '+d+'일 남았습니다':(d===0?'이고, 오늘입니다':'이고, '+Math.abs(d)+'일 지났습니다'))):'계약 종료일 자료는 없습니다');
+      if(ik.fee) o.push('수수료 조건은 '+feeStr(s)+', 고정 조건은 '+fixedStr(s)+'입니다');
+      if(ik.deposit) o.push('보증금은 '+depStr(s)+'입니다');
+      if(ik.mgr) o.push('담당자는 '+(s.manager||'없음')+', 지역장은 '+(s.region_manager||'없음')+'입니다');
+      if(ik.addr) o.push(s.address?'주소는 '+s.address+'입니다':'주소 자료는 없습니다');
+      if(ik.sm){ o.push(s.store_manager?'점장은 '+s.store_manager+'입니다':'점장 자료는 없습니다'); if(s.store_phone) o.push('전화번호는 '+String(s.store_phone).replace(/-/g,' ')+'입니다'); }
+      if(ik.type) o.push('채널 유형은 '+(s.cat1||'자료 없음')+'입니다');
+      if(ik.reno){ o.push(s.reno_date?'리뉴얼 시행일은 '+s.reno_date+'입니다':'리뉴얼 이력은 없습니다'); o.push(s.env_date?'환경개선 시행일은 '+s.env_date+'입니다':'환경개선 이력은 없습니다'); }
+      if(ik.kids) o.push(KIDS_RATIO[s.id]!=null?'키즈 비중은 '+rnd(KIDS_RATIO[s.id]*100)+'%입니다':'키즈 비중 자료는 없습니다');
+      if(ik.avg) o.push('금년 월평균은 '+amtW(s.monthly_cur)+'입니다');
+      if(sp.rankAsk) o.push(s.rank!=null?'순위는 '+PERF_STORES.length+'개 매장 중 '+s.rank+'위입니다':'순위 자료는 없습니다');
       if(showPerf&&!(o.length&&!sp.perfKw&&!sp.per.w&&!sp.per.m&&!sp.per.y)){
         const ps=(sp.per.w||sp.per.m||sp.per.y)?['w','m','y'].filter(x=>sp.per[x]):['w','m'];
-        ps.forEach(x=>o.push(PL[x]+' 실적 '+amtW(s[x+'_actual'])+(s[x+'_growth']!=null?', 신장율 '+pct1(s[x+'_growth']):'')));
+        ps.forEach(x=>o.push(sayPerf(PL[x],s[x+'_actual'],s[x+'_growth'])));
       }
       if(ik.all&&!o.length) o.push('기본정보를 화면에 표시했습니다');
-      return s.name+'. '+o.join('. ')+'.';
+      return s.name+' 매장입니다. '+o.join('. ')+'.';
     }
     return {title:sl(s), sub:esc([s.cat1,(s.cat2&&s.cat2!==s.cat1)?s.cat2:null,s.region,'담당 '+(s.manager||'-')].filter(Boolean).join(' · ')),
       lead:lead, body:body, note:note,
@@ -4834,19 +4837,19 @@ const QA=(function(){
     return {title:sl(s)+' '+mo+'월 매출', sub:'매장 상세 창의 월별 매출 표 기준',
       lead:[y+'년 '+mo+'월 매출 '+(v!=null?amtW(v)+'':'자료 없음')], body:tbl([{h:'연월',l:1},{h:'매출'},{h:'전년 대비'}],rows),
       note:unknownNote(sp), chips:[{act:'store|'+s.id,label:'매장 상세 창 열기'},{q:s.name+' 실적'}],
-      say:s.name+' '+y+'년 '+mo+'월 매출 '+(v!=null?amtW(v)+'':'자료 없음')};
+      say:s.name+' 매장의 '+y+'년 '+mo+'월 매출'+(v!=null?'은 '+amtW(v)+'입니다.':' 자료는 없습니다.')};
   }
   function aCompare(list,sp){
     if(sp.profit){
       const X=ctx();
       const rows=list.map(s=>{ const p=pfOf(s); return {c:[sl(s),p?rateOpH(p.op):'-',p?mil(p.opAmt):'-',p?rate1(p.lc):'-']}; });
       return {title:'매장 '+list.length+'곳 영업이익 비교', sub:esc(X.plabel)+' 기준', body:tbl([{h:'매장',l:1},{h:'영업이익율'},{h:'영업이익'},{h:'인건비율'}],rows,30), note:unknownNote(sp),
-        say:list.map(s=>{ const p=pfOf(s); return s.name+' 영업이익율 '+(p?rateOp(p.op):'자료 없음'); }).join('. ')+'.'};
+        say:list.map(s=>{ const p=pfOf(s); return s.name+(p?' 영업이익율은 '+rateOp(p.op)+'입니다':' 손익 자료는 없습니다'); }).join('. ')+'.'};
     }
     const rows=list.map(s=>({c:[sl(s),amt(s.w_actual),pctH(s.w_growth),amt(s.m_actual),pctH(s.m_growth)]}));
     return {title:'매장 '+list.length+'곳 비교', sub:'주간 '+esc(ctx().W)+' · 월간 '+esc(ctx().M)+'',
       body:tbl([{h:'매장',l:1},{h:'주간'},{h:'신장'},{h:'월간'},{h:'신장'}],rows,30), note:unknownNote(sp),
-      say:list.map(s=>s.name+' 주간 '+amtW(s.w_actual)+'').join(', ')};
+      say:list.map(s=>s.name+' '+sayPerf('주간',s.w_actual,s.w_growth)).join('. ')+'.'};
   }
 
   // ── 4·5. 담당자·지역·유통사 묶음 ────────────────────────────────────────────
@@ -4865,7 +4868,7 @@ const QA=(function(){
     const note=unknownNote(sp); if(sp.achieve) note.push('달성율은 채널 단위로만 있습니다.');
     return {title:esc(F.label)+' '+g.cnt+'개 매장', sub:esc(basis(p))+' · '+src, body:body, note:note,
       chips:periodChips(sp,p,true).concat([{q:F.qw+' 역신장 매장'},{q:F.qw+' 영업이익'}]),
-      say:F.label+' '+g.cnt+'개 매장. 주간 실적 '+amtW(g.w_actual)+', 신장율 '+pct1(g.w_growth)+'. 월간 실적 '+amtW(g.m_actual)+', 신장율 '+pct1(g.m_growth)+'.'};
+      say:F.label+' 매장은 '+g.cnt+'개입니다. '+((sp.per.w||sp.per.m||sp.per.y)?['w','m','y'].filter(x=>sp.per[x]):['w','m']).map(x=>sayPerf(PL[x],g[x+'_actual'],g[x+'_growth'])).join('. ')+'.'};
   }
 
   // ── 3·7. 순위 / 조건 ───────────────────────────────────────────────────────
@@ -4910,7 +4913,10 @@ const QA=(function(){
     if(/상위/.test(sp.q)) chips.push({q:sp.q.replace(/상위/g,'하위')}); else if(/하위/.test(sp.q)) chips.push({q:sp.q.replace(/하위/g,'상위')});
     return {title:title, sub:esc((F.has?F.label+' · ':'')+(usesP?basis(p)+' · ':'')+'대상 '+base+'개 매장'),
       lead:lead, body:L.length?tbl(heads,rows):'', note:note, chips:chips,
-      say:title.replace(/<[^>]+>/g,'')+'. '+L.slice(0,3).map((s,i)=>((sp.cond&&!sp.rank)?'':(met==='rank'?s.rank:(i+1))+'위 ')+s.name+' '+(met==='area'?Math.round(s.area_py)+'평':met==='growth'?pct1(val(s)):met==='avg'?amtW(s.monthly_cur):met==='rank'?amtW(s.m_actual):amtW(val(s)))).join('. ')+'.'};
+      say:(function(){ const t=title.replace(/<[^>]+>/g,''), vs=s=>(met==='area'?Math.round(s.area_py)+'평':met==='growth'?pct1(val(s)):met==='avg'?amtW(s.monthly_cur):met==='rank'?amtW(s.m_actual):amtW(val(s)));
+        if(!L.length) return '조건에 맞는 매장이 없습니다.';
+        if(sp.cond&&!sp.rank) return t.replace(/ 매장 (\d+)개$/,' 매장은 $1개입니다')+'. '+L.slice(0,3).map(s=>s.name+' '+vs(s)).join(', ')+' 순입니다.';
+        return t+'입니다. '+L.slice(0,3).map((s,i)=>(met==='rank'?s.rank:(i+1))+'위는 '+s.name+', '+vs(s)+'입니다').join('. ')+'.'; })()};
   }
 
   // ── 6. 채널 ───────────────────────────────────────────────────────────────
@@ -4934,7 +4940,7 @@ const QA=(function(){
         const cq=CHANQ[sp.chan];
         return {title:esc(r.channel)+' '+r.store_count+'개 매장', sub:'주간 '+esc(ctx().W)+' · 월간 '+esc(ctx().M),
           lead:lead, body:body, note:note, foot:'현황판 채널 요약 기준'+(r.store_chg?(' · 전년 대비 매장 수 '+(r.store_chg>0?'+':'')+r.store_chg):''), chips:cq?[{q:cq+' 주간 신장율 상위 10개'},{q:cq+' 역신장 매장'},{q:'채널별 실적'}]:[{q:'채널별 실적'}],
-          say:r.channel+' '+PL[p]+' 실적 '+amtW(r[p+'_actual'])+', 달성율 '+pc0(r[p+'_achieve']).replace('%','')+'퍼센트, 신장율 '+pct1(r[p+'_growth'])};
+          say:r.channel+' '+PL[p]+' 실적은 '+amtW(r[p+'_actual'])+'입니다. 달성율은 '+pc0(r[p+'_achieve'])+', 신장율은 '+pct1(r[p+'_growth'])+'입니다.'};
       }
     }
     const rows=C.map(x=>({hl:x.row_type!=='sub',c:[(x.row_type==='sub'?'&nbsp;&nbsp;':'')+esc(x.channel),x.store_count!=null?x.store_count+'개':'-',amt(x[p+'_actual']),
@@ -4943,15 +4949,15 @@ const QA=(function(){
     return {title:'채널별 '+PL[p]+' 실적', sub:esc(basis(p))+' · 현황판 채널 요약 기준',
       lead:t.channel?['전체 '+PL[p]+' 실적 '+amtW(t[p+'_actual'])+' · 달성율 '+(pc0(t[p+'_achieve']))+' · 신장율 '+pct1(t[p+'_growth'])]:[],
       body:tbl([{h:'채널',l:1},{h:'매장'},{h:'실적'},{h:'달성율'},{h:'신장율'}],rows,30), note:note, chips:periodChips(sp,p,false),
-      say:'전체 '+PL[p]+' 실적 '+amtW(t[p+'_actual'])+', 달성율 '+pc0(t[p+'_achieve']).replace('%','')+'퍼센트, 신장율 '+pct1(t[p+'_growth'])};
+      say:'전체 '+PL[p]+' 실적은 '+amtW(t[p+'_actual'])+'입니다. 달성율은 '+pc0(t[p+'_achieve'])+', 신장율은 '+pct1(t[p+'_growth'])+'입니다.'};
   }
   function aCount(sp){
     const F=filt(sp);
-    if(F.has) return {title:esc(F.label)+' 매장은 '+F.L.length+'개입니다', sub:'성인 매장 '+PERF_STORES.length+'개 기준', chips:[{q:F.qw+' 매장 실적'}], say:F.label+' 매장은 '+F.L.length+'개입니다'};
+    if(F.has) return {title:esc(F.label)+' 매장은 '+F.L.length+'개입니다', sub:'성인 매장 '+PERF_STORES.length+'개 기준', chips:[{q:F.qw+' 매장 실적'}], say:F.label+' 매장은 '+F.L.length+'개입니다.'};
     const C=SUMMARY.channels||[], t=C.find(x=>x.row_type==='total')||{};
     return {title:'전체 매장 '+(t.store_count!=null?t.store_count:PERF_STORES.length)+'개', sub:'현황판 채널 요약 기준',
       body:tbl([{h:'채널',l:1},{h:'매장 수'},{h:'전년 대비'}],C.map(x=>({hl:x.row_type!=='sub',c:[(x.row_type==='sub'?'&nbsp;&nbsp;':'')+esc(x.channel),x.store_count!=null?x.store_count+'개':'-',x.store_chg!=null?((x.store_chg>0?'+':'')+x.store_chg):'-']})),30),
-      say:'전체 매장은 '+t.store_count+'개입니다'};
+      say:'전체 매장은 '+t.store_count+'개입니다.'};
   }
 
   // ── 8. 영업이익 ───────────────────────────────────────────────────────────
@@ -4969,12 +4975,12 @@ const QA=(function(){
   }
   function aStoreProfit(s,sp){
     const X=ctx(), p=pfOf(s);
-    if(!p) return {title:sl(s)+' 영업이익', lead:['손익 자료가 없습니다(신규 오픈 매장 등 손익 파일에 아직 없는 매장).'], note:unknownNote(sp), chips:[{q:s.name+' 실적'}], say:s.name+'은 손익 자료가 없습니다'};
+    if(!p) return {title:sl(s)+' 영업이익', lead:['손익 자료가 없습니다(신규 오픈 매장 등 손익 파일에 아직 없는 매장).'], note:unknownNote(sp), chips:[{q:s.name+' 실적'}], say:s.name+' 매장은 손익 자료가 없습니다.'};
     const lead=[X.plabel+' 영업이익율 '+rateOp(p.op)+(p.py&&p.py.op_profit_pct!=null?' (전년 동기간 '+rateOp(p.py.op_profit_pct)+')':'')];
     if(sp.labor) lead.push('인건비율 '+rate1(p.lc)+(p.py&&p.py.labor_pct!=null?' (전년 동기간 '+rate1(p.py.labor_pct)+')':''));
     return {title:sl(s)+' 영업이익', sub:esc(X.plabel)+' · 영업이익 탭(손익 자료) 기준', lead:lead, body:pfTable(p.cur,p.py), note:unknownNote(sp),
       chips:[{act:'profit|'+s.id,label:'영업이익 탭에서 보기'},{q:s.name+' 실적'}],
-      say:s.name+' '+X.plabel+' 영업이익율 '+rateOp(p.op)+(p.py&&p.py.op_profit_pct!=null?', 전년 동기간 '+rateOp(p.py.op_profit_pct):'')+'. 영업이익 '+mil(p.opAmt)+'원'+(sp.labor?'. 인건비율 '+rate1(p.lc):'')+'.'};
+      say:s.name+' 매장의 '+X.plabel+' 영업이익율은 '+rateOp(p.op)+'입니다. '+(p.py&&p.py.op_profit_pct!=null?'전년 동기간은 '+rateOp(p.py.op_profit_pct)+'였습니다. ':'')+'영업이익은 '+mil(p.opAmt)+'원입니다.'+(sp.labor?' 인건비율은 '+rate1(p.lc)+'입니다.':'')};
   }
   function aProfitTotal(sp){
     const X=ctx(), t=(typeof PROFIT!=='undefined'&&PROFIT)?PROFIT.total:null;
@@ -4983,7 +4989,7 @@ const QA=(function(){
     return {title:'성인 전체 합계 영업이익', sub:esc(X.plabel)+' · 손익 파일의 성인 합계 행 기준(밸런스 포함)',
       lead:['영업이익율 '+rateOp(c.op_profit_pct)+(py&&py.op_profit_pct!=null?' (전년 동기간 '+rateOp(py.op_profit_pct)+')':'')+' · 영업이익 '+mil(c.op_profit)+'원'],
       body:pfTable(c,py), note:unknownNote(sp), chips:[{act:'tab|profit',label:'영업이익 탭 열기'},{q:'영업이익율 하위 10개'},{q:'영업이익 적자 매장'}],
-      say:'성인 전체 '+X.plabel+' 영업이익율 '+rateOp(c.op_profit_pct)+(py&&py.op_profit_pct!=null?', 전년 동기간 '+rateOp(py.op_profit_pct):'')+'. 영업이익 '+mil(c.op_profit)+'원.'};
+      say:'성인 전체 '+X.plabel+' 영업이익율은 '+rateOp(c.op_profit_pct)+'입니다. '+(py&&py.op_profit_pct!=null?'전년 동기간은 '+rateOp(py.op_profit_pct)+'였습니다. ':'')+'영업이익은 '+mil(c.op_profit)+'원입니다.'};
   }
   function aProfitList(sp){
     const X=ctx(), F=filt(sp), note=unknownNote(sp);
@@ -5008,7 +5014,10 @@ const QA=(function(){
     return {title:title, sub:esc((F.has&&(sp.rank||cond)?F.label+' · ':'')+X.plabel+' · 손익 자료 있는 '+base+'개 매장 대상'),
       lead:L.length?[]:['조건에 맞는 매장이 없습니다.'], body:L.length?tbl([{h:'#',n:1},{h:'매장',l:1},{h:'영업이익율'},{h:'영업이익'},{h:'인건비율'}],rows):'',
       note:note, chips:[{act:'tab|profit',label:'영업이익 탭 열기'}],
-      say:title.replace(/<[^>]+>/g,'')+'. '+L.slice(0,3).map((x,i)=>((cond&&!sp.rank)?'':(i+1)+'위 ')+x.s.name+' '+(met==='amt'?mil(x.p.opAmt)+'원':met==='lc'?rate1(val(x)):rateOp(val(x)))).join(', ')+'.'};
+      say:(function(){ const t=title.replace(/<[^>]+>/g,''), vs=x=>(met==='amt'?mil(x.p.opAmt)+'원':met==='lc'?rate1(val(x)):rateOp(val(x)));
+        if(!L.length) return '조건에 맞는 매장이 없습니다.';
+        if(cond&&!sp.rank) return t.replace(/ 매장 (\d+)개$/,' 매장은 $1개입니다')+'. '+L.slice(0,3).map(x=>x.s.name+' '+vs(x)).join(', ')+' 순입니다.';
+        return t+'입니다. '+L.slice(0,3).map((x,i)=>(i+1)+'위는 '+x.s.name+', '+vs(x)+'입니다').join('. ')+'.'; })()};
   }
 
   // ── 9. 일정(오픈계획 / 계약 종료) ───────────────────────────────────────────
@@ -5025,13 +5034,13 @@ const QA=(function(){
       cnt+=rows.length;
       body+='<div class="qa-h4">'+LB[key]+' '+rows.length+'건</div>';
       if(rows.length){ body+=tbl([{h:'매장',l:1},{h:'지역'},{h:DL[key]},{h:'평수'}],rows.map(r=>({c:[esc(r.name||'-')+(r.cat?'<span class="qa-sub">'+esc(r.cat)+(r.note?' · '+esc(r.note):'')+'</span>':''),esc(r.region||'-'),esc(r.date||'-'),esc(r.py||'-')]})),8);
-        say.push(LB[key]+' '+rows.length+'건: '+rows.slice(0,3).map(r=>r.name+' '+r.date).join(', ')); }
-      else say.push(LB[key]+' 없음');
+        say.push(LB[key]+' 일정은 '+rows.length+'건입니다. '+rows.slice(0,3).map(r=>r.name+' '+r.date).join(', ')+' 순입니다'); }
+      else say.push(LB[key]+' 일정은 없습니다');
     });
     const cond=[mo?mo+'월':null,sp.region?sp.region+' 지역':null].filter(Boolean).join(' · ');
     return {title:(want.length===1?LB[want[0]]:'오픈·공사·폐점 일정')+' '+cnt+'건'+(cond?' ('+esc(cond)+')':''),
       sub:'오픈계획 탭 자료 기준'+(OPENCAL&&OPENCAL.updated?' · '+esc(OPENCAL.updated)+' 자료':''), body:body, note:unknownNote(sp),
-      chips:[{act:'tab|opencal',label:'오픈계획 탭 열기'}].concat(sp.sAll?[]:[{q:'오픈·리뉴얼·폐점 일정'}]), say:say.join('. ')};
+      chips:[{act:'tab|opencal',label:'오픈계획 탭 열기'}].concat(sp.sAll?[]:[{q:'오픈·리뉴얼·폐점 일정'}]), say:say.join('. ')+'.'};
   }
   function aContract(sp){
     const F=filt(sp), k=sp.k, now=new Date(), pad=n=>String(n).padStart(2,'0');
@@ -5059,7 +5068,7 @@ const QA=(function(){
       lead:L.length?[]:['해당 기간에 계약이 끝나는 매장이 없습니다.'],
       body:L.length?tbl([{h:'매장',l:1},{h:'계약 종료일'},{h:'남은 일수'},{h:'담당자'}],L.map(s=>({c:[sl(s),esc(s.contract_end),dday(s),esc(s.manager||'-')]}))):'',
       note:note, chips:[soon&&past?{q:'계약 종료일 지난 매장'}:null,soon?{q:'6개월 이내 계약 종료 매장'}:{q:'계약 종료 임박 매장'}],
-      say:'계약 종료 '+label+' 매장은 '+L.length+'개입니다. '+L.slice(0,3).map(s=>s.name+' '+s.contract_end).join(', ')};
+      say:'계약 종료 '+label.replace(/\(임박\)/,'')+' 매장은 '+L.length+'개입니다.'+(L.length?' '+L.slice(0,3).map(s=>s.name+' '+s.contract_end).join(', ')+' 순입니다.':'')};
   }
 
   // ── 10. 상품(DESCRIPTION) — 잠금이 풀려 있을 때만 답한다 ──────────────────────
@@ -5068,7 +5077,7 @@ const QA=(function(){
     if(!has) return {title:'상품 정보', lead:['디스크립션 자료가 아직 없습니다.']};
     if(!DSX.ready){ let key=null; try{ key=await dsxStoredKey(); }catch(e){} if(key){ try{ await initDescIfNeeded(); }catch(e){} } }
     if(!DSX.ready) return {title:'상품 정보는 잠겨 있습니다', lead:['DESCRIPTION 탭에서 비밀번호를 입력한 뒤 다시 물어봐 주세요.'],
-      foot:'외부 유출 금지 자료라 잠금을 푼 사람에게만 답합니다.', chips:[{act:'tab|desc',label:'DESCRIPTION 탭 열기'}], say:'상품 정보는 디스크립션 탭에서 비밀번호를 입력한 뒤 물어볼 수 있습니다'};
+      foot:'외부 유출 금지 자료라 잠금을 푼 사람에게만 답합니다.', chips:[{act:'tab|desc',label:'DESCRIPTION 탭 열기'}], say:'상품 정보는 디스크립션 탭에서 비밀번호를 입력한 뒤에 물어볼 수 있습니다.'};
     const seasons=DSX.order.filter(x=>!sp.season||x===sp.season);
     if(sp.season&&!seasons.length) return {title:esc(sp.season)+' 시즌 자료가 없습니다', lead:['있는 시즌: '+esc(DSX.order.join(', '))]};
     const k=sp.k;
@@ -5086,7 +5095,7 @@ const QA=(function(){
           ['소재',esc(p.mat||'-')],['사이즈',esc(p.size||'-')],['런칭일',esc(p.launch||'-')],['판매율',prate(p.ttl)],
           ['누계 판매',p.ttl&&p.ttl[4]!=null?Math.round(p.ttl[4]).toLocaleString('ko-KR')+'장':'-'],['운영 매장',p.stores?(/^\d+$/.test(p.stores)?p.stores+'개':esc(p.stores)):'-'],
           ['컬러',esc((p.col||[]).map(x=>x[0]).filter(Boolean).join(', ')||'-'),1]]),
-        chips:[{act:'desc|'+p._s+'|'+p.c,label:'DESCRIPTION에서 상세 보기'}], say:(p.n||p.c)+'. '+(field(p).length?field(p).join('. '):'택가 '+(p.tag!=null?Math.round(p.tag).toLocaleString('ko-KR')+'원':'없음'))+'.'}; };
+        chips:[{act:'desc|'+p._s+'|'+p.c,label:'DESCRIPTION에서 상세 보기'}], say:(p.n||p.c)+'입니다. '+(field(p).length?field(p).map(x=>x+'입니다').join('. '):(p.tag!=null?'택가는 '+Math.round(p.tag).toLocaleString('ko-KR')+'원입니다':'택가 자료는 없습니다'))+'.'}; };
     if(sp.code){ for(const s of DSX.order){ const p=DSX.S[s].by.get(sp.code); if(p&&(!sp.season||s===sp.season)) return card(p); } }
     const terms=(sp.code?[sp.code]:[]).concat(prodTerms(sp)).filter(Boolean);
     if(!terms.length) return {title:'상품 찾기', lead:['품번이나 품명을 함께 물어봐 주세요.'], foot:'예) 1401 가격 · '+esc(DSX.order[0])+' 셔츠 · 품번 전체를 넣으면 바로 찾습니다.'};
@@ -5097,7 +5106,7 @@ const QA=(function(){
     const rows=hits.map(p=>({c:['<a class="qa-lnk" data-act="desc|'+p._s+'|'+p.c+'">'+esc(p.c)+'</a><span class="qa-sub">'+esc(p.n||'')+'</span>',esc(p._s),p.tag!=null?Math.round(p.tag).toLocaleString('ko-KR'):'-',prate(p.ttl)]}));
     return {title:'상품 '+hits.length+'건', sub:esc('‘'+terms.join(' ')+'’ · '+seasons.filter(s=>per[s]).map(s=>s+' '+per[s]+'건').join(' · ')),
       body:tbl([{h:'품번 · 품명',l:1},{h:'시즌'},{h:'TAG가'},{h:'판매율'}],rows), foot:'품번을 누르면 DESCRIPTION 상세로 이동합니다.',
-      say:'상품 '+hits.length+'건을 찾았습니다'};
+      say:'상품 '+hits.length+'건을 찾았습니다.'};
   }
 
   // ── 안내 / 못 알아들음 ─────────────────────────────────────────────────────
@@ -5147,7 +5156,7 @@ const QA=(function(){
     // 원래 질문에서 매장명 토막을 뺀 나머지를 뒤에 붙여 다시 묻는다
     const ids=sp.partial.ids, rest=sp.rest||'';
     return {title:'어느 매장인가요?', sub:'이름에 ‘'+esc(sp.partial.label)+'’이(가) 들어간 매장 '+ids.length+'개',
-      chips:ids.slice(0,24).map(id=>{ const s=byId(id); return {q:(s.name+' '+rest).trim(),label:s.name}; }), say:'어느 매장인지 골라 주세요'};
+      chips:ids.slice(0,24).map(id=>{ const s=byId(id); return {q:(s.name+' '+rest).trim(),label:s.name}; }), say:'어느 매장인지 골라 주세요.'};
   }
 
   // ── 질문 → 답 ─────────────────────────────────────────────────────────────
@@ -5178,7 +5187,7 @@ const QA=(function(){
     else if(sp.stores.length>1) a=aCompare(sp.stores.map(byId),sp);
     else if(sp.closed.length){
       const s=byId(sp.closed[0]);
-      a={title:esc(s.name)+'은(는) 현재 운영 매장 목록에 없습니다', lead:['실적현황에 있는 성인 매장 '+PERF_STORES.length+'개만 답할 수 있습니다(폐점·제외 매장은 자료 없음).'], say:s.name+'은 현재 운영 매장 목록에 없습니다'};
+      a={title:esc(s.name)+'은(는) 현재 운영 매장 목록에 없습니다', lead:['실적현황에 있는 성인 매장 '+PERF_STORES.length+'개만 답할 수 있습니다(폐점·제외 매장은 자료 없음).'], say:s.name+' 매장은 현재 운영 매장 목록에 없습니다.'};
     }
     else if((sp.sOpen||sp.sReno||sp.sClose||sp.sAll)&&!sp.contract) a=aOpencal(sp);
     else if(sp.contract) a=aContract(sp);
@@ -5279,36 +5288,56 @@ const QA=(function(){
   // ── 읽어주기 ──────────────────────────────────────────────────────────────
   // 목소리는 브라우저·기기에 들어 있는 것만 쓸 수 있다(사이트가 목소리를 갖고 있지 않음).
   // 그 안에서 남자 + 자연스러운 목소리를 먼저 고르고, 사용자가 직접 바꿀 수 있게 한다(2026-12-02 요청).
-  //  · 엣지(PC): InJoon·Hyunsu(자연스러운 남자 목소리)  · 안드로이드: 한국어 3·4  · 아이폰/맥: Minsu
+  //  · 엣지(PC): InJoon·Hyunsu(자연스러운 남자 목소리)  · 안드로이드: 한국어 3·4  · 맥: Minsu(민수)
+  //  · 아이폰·아이패드: 웹페이지에는 기본 설치 목소리(유나)만 보인다. 설정에서 내려받은 목소리(민수 등)는 웹에서 쓸 수 없다
+  //    (애플 정책·WebKit 버그 290497, 2026-12-02 실제 아이폰 화면으로 확인). 같은 이름이 두 번 나오기도 해서 하나로 합친다.
+  //    애플 기기는 목소리 이름을 한글(유나·민수)로 돌려주므로 한글 이름도 함께 본다.
   //  · 크롬(PC)에는 한국어 남자 목소리가 없다(Google 한국의, Heami 모두 여자).
   const canSpeak=()=>('speechSynthesis' in window)&&typeof SpeechSynthesisUtterance!=='undefined';
-  const V_FEMALE=[/sunhi/i,/heami/i,/한국의/,/yuna/i,/jian/i,/suhyun/i,/sora/i,/ko-kr-x-(kob|ism)/i,/한국어\s*[12](?!\d)/,/여성|여자|female/i];
-  const V_MALE=[/injoon/i,/hyunsu/i,/minsu/i,/ko-kr-x-ko[cd]/i,/한국어\s*[34](?!\d)/,/남성|남자|male/i];
+  const V_FEMALE=[/sunhi/i,/heami/i,/한국의/,/yuna/i,/jian/i,/suhyun/i,/sora/i,/유나|소라|지안|수현|선희|혜미/,/ko-kr-x-(kob|ism)/i,/한국어\s*[12](?!\d)/,/여성|여자|female/i];
+  const V_MALE=[/injoon/i,/hyunsu/i,/minsu/i,/민수|인준|현수/,/ko-kr-x-ko[cd]/i,/한국어\s*[34](?!\d)/,/남성|남자|male/i];
   const V_NATURAL=[/natural/i,/online/i,/neural/i,/enhanced|premium|고품질/i];
   const vGender=v=>V_FEMALE.some(r=>r.test(v.name))?'f':(V_MALE.some(r=>r.test(v.name))?'m':'');
   const vNatural=v=>V_NATURAL.some(r=>r.test(v.name));
   function vScore(v){ const g=vGender(v); let n=0; if(g==='m') n+=100; if(vNatural(v)) n+=20;
-    if(/injoon/i.test(v.name)) n+=5; else if(/hyunsu/i.test(v.name)) n+=3; else if(/sunhi/i.test(v.name)) n+=4; else if(/한국의/.test(v.name)) n+=10; else if(/yuna/i.test(v.name)) n+=6;
+    if(/injoon/i.test(v.name)) n+=5; else if(/hyunsu/i.test(v.name)) n+=3; else if(/sunhi/i.test(v.name)) n+=4; else if(/한국의/.test(v.name)) n+=10; else if(/yuna|유나/i.test(v.name)) n+=6;
     if(/heami/i.test(v.name)) n-=10; return n; }
-  function vLabel(v){ const g=vGender(v);
+  function vLabel(v){ const g=vGender(v); if(isGuideVoice(v)) return '남자 · InJoon (가이드 영상과 같은 목소리)';
     const nm=v.name.replace(/^Microsoft\s+/,'').replace(/Multilingual/,'').replace(/\s*Online \(Natural\)/,'').replace(/\s*\(Natural\)/i,'').replace(/\s*-\s*Korean \(Korea\)/,'').replace(/Android Speech Recognition and Synthesis from Google\s*/,'').trim();
     return (g==='m'?'남자 · ':g==='f'?'여자 · ':'')+nm+(vNatural(v)?' (자연스러움)':''); }
   let voices=[], voiceName=null;
+  // 말 속도: POP 자동화 가이드 영상의 내레이션을 재 보니 문장 안에서 초당 약 6.7음절(짧은 쉼 포함)이었다(2026-12-02 측정).
+  // 목소리마다 기본 속도가 달라서, 실제로 읽는 데 걸린 시간을 재어 그 목소리의 기본 속도를 알아낸 뒤 영상 속도에 맞게 조절한다.
+  // 가이드 영상의 실제 설정(2026-12-02 제작 스크립트 '가이드영상_만들기.py'에서 확인): 목소리 ko-KR-InJoonNeural, 속도 +6%.
+  // 엣지의 'Microsoft InJoon Online (Natural)'이 바로 그 목소리라서, 이 목소리일 때는 재지 않고 영상과 같은 1.06배로 읽는다.
+  const SPEED_TARGET=6.7, RATE_MIN=0.9, RATE_MAX=1.3, RATE_FIRST=1.08, RATE_INJOON=1.06;
+  const isGuideVoice=v=>!!v&&/injoon/i.test(v.name);
+  let vBase={}; try{ vBase=JSON.parse(localStorage.getItem('topten_qa_vbase')||'{}')||{}; }catch(e){ vBase={}; }
+  const sylCount=t=>(t.match(/[가-힣]/g)||[]).length+(t.match(/\d/g)||[]).length*1.5+(t.match(/[a-z]/gi)||[]).length*0.8;
+  function curRate(){ const v=curVoice(), b=v&&vBase[v.name]; if(isGuideVoice(v)) return RATE_INJOON; return b?Math.max(RATE_MIN,Math.min(RATE_MAX,SPEED_TARGET/b)):RATE_FIRST; }
+  function learnRate(name,syl,sec,rate){   // 숫자가 적고 충분히 긴 문장만 잰다
+    if(!name||/injoon/i.test(name)||syl<14||sec<1) return; const base=syl/sec/rate; if(!(base>3&&base<11)) return;
+    vBase[name]=vBase[name]?(vBase[name]*0.6+base*0.4):base; try{ localStorage.setItem('topten_qa_vbase',JSON.stringify(vBase)); }catch(e){}
+  }
   function loadVoices(){
     if(!canSpeak()) return;
     let all=[]; try{ all=speechSynthesis.getVoices()||[]; }catch(e){}
-    voices=all.filter(v=>/^ko([-_]|$)/i.test(v.lang||'')).sort((a,b)=>vScore(b)-vScore(a));
+    const seen={};   // 아이폰은 같은 목소리를 두 번 돌려준다(소리는 같음) → 이름이 같으면 하나만
+    voices=all.filter(v=>/^ko([-_]|$)/i.test(v.lang||'')).filter(v=>{ if(seen[v.name]) return false; seen[v.name]=1; return true; }).sort((a,b)=>vScore(b)-vScore(a));
     const sel=$('qaVoice'), note=$('qaVoiceNote'); if(!sel) return;
     let saved=null; try{ saved=localStorage.getItem('topten_qa_voice'); }catch(e){}
     voiceName=(saved&&voices.some(v=>v.name===saved))?saved:(voices[0]?voices[0].name:null);
     sel.innerHTML=voices.map(v=>'<option value="'+esc(v.name)+'"'+(v.name===voiceName?' selected':'')+'>'+esc(vLabel(v))+'</option>').join('');
     sel.disabled=!voices.length;
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     if(note) note.textContent=!voices.length?'이 기기에는 한국어 목소리가 없어 기본 목소리로 읽습니다.'
-      :(voices.some(v=>vGender(v)==='m')?'':(voices.some(v=>vGender(v)==='')?'이름만으로는 남자 목소리인지 알 수 없습니다. 목록에서 고른 뒤 ‘들어보기’로 확인해 주세요.'
-        :'이 브라우저에는 한국어 남자 목소리가 없습니다. PC에서는 엣지(Edge)로 열면 자연스러운 남자 목소리(InJoon)를 고를 수 있습니다.'));
+      :(voices.some(v=>vGender(v)==='m')?''
+      :(ios?'아이폰·아이패드에서는 기본 목소리('+voices[0].name+')만 쓸 수 있습니다. 남자 목소리는 PC 엣지(Edge)에서 고를 수 있습니다.'
+      :(voices.some(v=>vGender(v)==='')?'이름만으로는 남자 목소리인지 알 수 없습니다. 목록에서 고른 뒤 ‘들어보기’로 확인해 주세요.'
+        :'이 브라우저에는 한국어 남자 목소리가 없습니다. PC에서는 엣지(Edge)로 열면 자연스러운 남자 목소리(InJoon)를 고를 수 있습니다.')));
   }
   const curVoice=()=>voices.find(v=>v.name===voiceName)||voices[0]||null;
-  function setVoice(n){ voiceName=n; try{ localStorage.setItem('topten_qa_voice',n); }catch(e){} }
+  function setVoice(n){ voiceName=n; try{ localStorage.setItem('topten_qa_voice',n); }catch(e){} testVoice(); }
   // 화면용 글자를 말하듯이 바꾼다: 3,638백만원 → 36억 3800만원, 2031-10-07 → 2031년 10월 7일, -13% → 마이너스 13퍼센트
   function spAmt(n){ const neg=n<0; n=Math.abs(n); const e=Math.floor(n/100), r=n%100; return (neg?'마이너스 ':'')+(n===0?'0':(e?e+'억'+(r?' '+(r*100)+'만':''):(n*100)+'만'))+'원'; }
   function speechText(t){
@@ -5318,9 +5347,9 @@ const QA=(function(){
       .replace(/\(?D-Day\)?/g,'오늘').replace(/\(?D-(\d+)\)?/g,'$1일 남음').replace(/\(?D\+(\d+)\)?/g,'$1일 지남')
       .replace(/(-?)([\d,]+)백만원?/g,(m,sg,n)=>spAmt((sg?-1:1)*parseInt(n.replace(/,/g,''),10)))
       .replace(/([+-]?)(\d+(?:\.\d+)?)\s*%/g,(m,sg,n)=>(sg==='-'?'마이너스 ':'')+n.replace(/\.0$/,'')+'퍼센트')
-      .replace(/(\d)\s*py/gi,'$1평').replace(/\((월|화|수|목|금|토|일)\)/g,'')
+      .replace(/(\d)\s*py/gi,'$1평').replace(/\((월|화|수|목|금|토|일)\)/g,'').replace(/\s*\(예정\)/g,' 예정')
       .replace(/TAG가/g,'택가').replace(/RANK/g,'순위').replace(/VAT-/g,'부가세 제외')
-      .replace(/[·•]/g,', ').replace(/[()\[\]]/g,', ').replace(/~/g,'에서 ').replace(/\//g,' ')
+      .replace(/[·•]/g,', ').replace(/[(\[]/g,', ').replace(/[)\]]/g,' ').replace(/~/g,'에서 ').replace(/\//g,' ')
       .replace(/(\s*,)+/g,',').replace(/,\s*\./g,'.').replace(/,(?=\S)/g,', ').replace(/\s+/g,' ').replace(/,\s*$/,'').trim();
   }
   function stopSpeak(){ try{ if(canSpeak()) speechSynthesis.cancel(); }catch(e){} }
@@ -5332,15 +5361,18 @@ const QA=(function(){
       const v=curVoice();
       // 문장마다 나눠 읽는다(문장 사이에 쉼이 생기고, 긴 글이 중간에 끊기는 크롬 문제도 피함)
       speechText(t).split(/\.\s+/).map(x=>x.replace(/\.$/,'').trim()).filter(Boolean).forEach(x=>{
-        const u=new SpeechSynthesisUtterance(x); if(v){ u.voice=v; u.lang=v.lang; } else u.lang='ko-KR'; u.rate=1; u.pitch=1; speechSynthesis.speak(u); });
+        const u=new SpeechSynthesisUtterance(x), r=curRate(); if(v){ u.voice=v; u.lang=v.lang; } else u.lang='ko-KR'; u.rate=r; u.pitch=1;
+        if(v&&(x.match(/\d/g)||[]).length<=2){ let t0=0; u.onstart=()=>{ t0=Date.now(); }; u.onend=()=>{ if(t0) learnRate(v.name,sylCount(x),(Date.now()-t0)/1000-0.15,r); }; }
+        speechSynthesis.speak(u); });
     }catch(e){}
   }
   function speak(t){ if(ttsOn) speakNow(t); }
-  function testVoice(){ speakNow('안녕하세요. 포털 도우미입니다. 주간 실적 3,638백만원, 신장율 +12%.'); }
+  const HELLO='읽어주기를 켰습니다. 물어보신 내용을 소리로 답해 드리겠습니다.';
+  function testVoice(){ speakNow('안녕하세요, 포털 도우미입니다. 매장 실적과 기본정보를 사이트 자료에서 찾아 답해 드리겠습니다. 주간 실적은 3,638백만원이고, 신장율은 +12%입니다.'); }
   function setTts(on){ ttsOn=!!on; const b=$('qaTts'), l=$('qaTtsLbl'), r=$('qaVoiceRow'); if(b) b.classList.toggle('qa-on',ttsOn); if(l) l.textContent=ttsOn?'읽어주기 켬':'읽어주기 끔';
     if(r) r.classList.toggle('qa-hide',!ttsOn); if(ttsOn) loadVoices();
     try{ localStorage.setItem('topten_qa_tts',ttsOn?'1':'0'); }catch(e){} if(!ttsOn) stopSpeak(); }
-  function toggleTts(){ setTts(!ttsOn); }
+  function toggleTts(){ setTts(!ttsOn); if(ttsOn) speakNow(HELLO); }   // 켤 때 한마디 읽으면서 그 목소리의 속도를 잰다
 
   document.addEventListener('DOMContentLoaded',function(){
     try{
@@ -5352,7 +5384,7 @@ const QA=(function(){
       document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('qaPanel').classList.contains('qa-hide')&&!document.getElementById('modal-overlay').classList.contains('open')) close(); });
     }catch(e){ console.error('QA init:',e); }
   });
-  return {open:open,close:close,reset:reset,submit:submit,mic:mic,toggleTts:toggleTts,setVoice:setVoice,testVoice:testVoice,ask:ask,_parse:parse,_answer:answer,_speechText:speechText,_loadVoices:loadVoices,_voice:()=>voiceName};
+  return {open:open,close:close,reset:reset,submit:submit,mic:mic,toggleTts:toggleTts,setVoice:setVoice,testVoice:testVoice,ask:ask,_parse:parse,_answer:answer,_speechText:speechText,_loadVoices:loadVoices,_voice:()=>voiceName,_rate:curRate};
 })();
 // QA-END
 </script>
