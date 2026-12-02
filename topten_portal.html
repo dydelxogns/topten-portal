@@ -3,6 +3,45 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+/* SAFE-AREA-BEGIN (2026-12-02 요청): 갤럭시(안드로이드)에서 화면이 휴대폰 상단바·하단 버튼 줄 밑까지 그려져 위·아래가 가려지는 문제 대응.
+   ① 안드로이드에서만 viewport-fit=cover 를 켠다 → 휴대폰이 가려지는 높이를 알려 주고, CSS(SAFE-AREA 블록)가 그만큼 여백을 둔다.
+   ② 휴대폰이 높이를 알려 주지 않는데 화면이 휴대폰 전체 높이를 꽉 채우고 있으면(상단바·버튼 줄 밑까지 그려진 상태)
+      상단 32px·하단 48px 를 추정값으로 비운다. 아이폰·PC 는 이 코드가 아무것도 하지 않는다. */
+(function(){
+  var AND=/Android/i.test(navigator.userAgent||''), guessed=false;
+  if(!AND) return;
+  try{ var m=document.querySelector('meta[name="viewport"]'); if(m) m.setAttribute('content','width=device-width, initial-scale=1.0, viewport-fit=cover'); }catch(e){}
+  function probe(){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(d);
+    var cs=getComputedStyle(d), r={t:parseFloat(cs.paddingTop)||0, b:parseFloat(cs.paddingBottom)||0};
+    d.parentNode.removeChild(d); return r;
+  }
+  function apply(){
+    try{
+      if(!document.body) return;
+      var root=document.documentElement, p=probe();
+      var portrait=window.innerHeight>window.innerWidth;
+      var full=Math.abs(screen.height-window.innerHeight)<=2 && Math.abs(screen.width-window.innerWidth)<=2;
+      var known=(p.t>0||p.b>0);
+      if(!known && portrait && !document.fullscreenElement && (full||guessed)){
+        guessed=true;
+        root.style.setProperty('--sat','32px'); root.style.setProperty('--sab','48px'); root.setAttribute('data-safe','guess');
+      }else{
+        guessed=false;
+        root.style.removeProperty('--sat'); root.style.removeProperty('--sab'); root.removeAttribute('data-safe');
+      }
+    }catch(e){}
+  }
+  window.__safeArea=apply;
+  document.addEventListener('DOMContentLoaded',apply);
+  window.addEventListener('load',apply);
+  window.addEventListener('resize',function(){ setTimeout(apply,150); });
+})();
+/* SAFE-AREA-END */
+</script>
 <title>탑텐 영업지원 포털</title>
 <!-- PWA: 홈 화면에 추가해서 앱처럼 쓸 수 있게 하는 설정. manifest.json/sw.js/icon-*.png는
      이 HTML과 같은 폴더(topten-portal/)에 같이 올려둬야 한다 -->
@@ -941,11 +980,11 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
   .dsx{min-height:calc(100vh - 56px);}
 }
 /* QA-BEGIN — 포털 도우미(질문 검색): 화면 오른쪽 아래에 떠 있는 버튼 + 채팅 창 */
-.qa-fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:190;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 16px;border:none;border-radius:26px;background:var(--accent2);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(15,52,96,.35);transition:transform .15s,box-shadow .15s;}
+.qa-fab{position:fixed;right:20px;bottom:calc(20px + var(--sab,0px));z-index:190;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 16px;border:none;border-radius:26px;background:var(--accent2);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(15,52,96,.35);transition:transform .15s,box-shadow .15s;}
 .qa-fab:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,52,96,.42);}
 .qa-fab svg{width:22px;height:22px;flex:none;}
 .qa-fab.qa-hide,.qa-panel.qa-hide{display:none;}
-.qa-panel{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:190;width:410px;max-width:calc(100vw - 24px);height:min(680px,calc(100vh - 40px));height:min(680px,calc(100dvh - 40px));display:flex;flex-direction:column;background:var(--bg);border-radius:16px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.28);border:1px solid rgba(0,0,0,.08);}
+.qa-panel{position:fixed;right:20px;bottom:calc(20px + var(--sab,0px));z-index:190;width:410px;max-width:calc(100vw - 24px);height:min(680px,calc(100vh - 40px));height:min(680px,calc(100dvh - 40px));display:flex;flex-direction:column;background:var(--bg);border-radius:16px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.28);border:1px solid rgba(0,0,0,.08);}
 .qa-hd{flex:none;display:flex;align-items:center;gap:6px;height:52px;padding:0 8px 0 16px;background:var(--primary);color:#fff;}
 .qa-hd .qa-ttl{font-size:15px;font-weight:700;flex:1;letter-spacing:.3px;}
 .qa-hd button{background:none;border:none;color:rgba(255,255,255,.85);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;height:34px;padding:0 9px;border-radius:8px;display:flex;align-items:center;gap:4px;white-space:nowrap;}
@@ -953,7 +992,7 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 .qa-hd button.qa-on{background:rgba(255,255,255,.2);color:#fff;}
 .qa-hd button svg{width:18px;height:18px;}
 .qa-body{flex:1;position:relative;overflow-y:auto;padding:14px 12px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
-.qa-ft{flex:none;display:flex;align-items:center;gap:6px;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--border);}
+.qa-ft{flex:none;display:flex;align-items:center;gap:6px;padding:10px 10px calc(10px + var(--sab,0px));background:#fff;border-top:1px solid var(--border);}
 .qa-ft input{flex:1;min-width:0;height:42px;border:1.5px solid var(--border);border-radius:21px;padding:0 16px;font-size:14px;font-family:inherit;outline:none;background:#fff;color:var(--text);}
 .qa-ft input:focus{border-color:var(--accent2);}
 .qa-ib{flex:none;width:42px;height:42px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;background:#eef1f6;color:var(--accent2);}
@@ -1017,7 +1056,7 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 
 @media(max-width:600px){
   /* 휴대폰에서도 글자를 함께 보여준다(아이콘만 있으면 작아서 눈에 안 띈다는 의견, 2026-12-02) */
-  .qa-fab{right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));height:54px;padding:0 20px 0 16px;border-radius:27px;font-size:16px;gap:8px;box-shadow:0 8px 22px rgba(15,52,96,.45);}
+  .qa-fab{right:14px;bottom:calc(16px + var(--sab,0px));height:54px;padding:0 20px 0 16px;border-radius:27px;font-size:16px;gap:8px;box-shadow:0 8px 22px rgba(15,52,96,.45);}
   .qa-fab svg{width:24px;height:24px;}
   .qa-panel{right:0;bottom:0;left:0;top:0;width:100%;max-width:none;height:100%;height:100dvh;border-radius:0;border:none;}
   .qa-ft input{font-size:16px;}   /* 아이폰에서 입력할 때 화면이 확대되지 않게 */
@@ -1025,6 +1064,25 @@ nav button.active{color:#fff;border-bottom-color:var(--accent);background:rgba(2
 }
 @media print{.qa-fab,.qa-panel{display:none !important;}}
 /* QA-END */
+/* SAFE-AREA-BEGIN (2026-12-02 요청): 갤럭시에서 위·아래가 휴대폰 상단바·하단 버튼 줄에 가려지는 문제 대응.
+   --sat/--sab/--sal/--sar = 휴대폰이 알려 주는 '가려지는 폭'(위/아래/왼쪽/오른쪽). 알려 주지 않는 기기(PC·아이폰)는 0 → 기존 화면과 동일. */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);}
+body{padding-left:var(--sal);padding-right:var(--sar);}
+header{height:calc(56px + var(--sat));padding-top:var(--sat);}
+nav{top:calc(56px + var(--sat));}
+#app{padding-bottom:var(--sab);}
+.modal-overlay{padding-top:calc(20px + var(--sat));padding-bottom:calc(20px + var(--sab));}
+.modal{max-height:calc(92vh - var(--sat) - var(--sab));}
+.toast{bottom:calc(24px + var(--sab));}
+.dsx-toast{bottom:calc(24px + var(--sab));}
+.dsx-sheet{padding-bottom:calc(26px + var(--sab));}
+.dsx-zoom .x{top:calc(12px + var(--sat));}
+.dsx-live .x{top:calc(14px + var(--sat));}
+.dsx-livebar{bottom:calc(30px + var(--sab));}
+@media(max-width:600px){
+  .qa-hd{height:calc(52px + var(--sat));padding-top:var(--sat);}
+}
+/* SAFE-AREA-END */
 </style>
 </head>
 <body>
