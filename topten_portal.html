@@ -2,6 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<!-- GA-BEGIN (2026-12-03 요청): 접속 집계(Google Analytics). 구글 애널리틱스의 '직접 설치' 화면에서 받은 Google 태그 그대로. -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-N7NLT9H7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+<!-- GA-END -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
 /* SAFE-AREA-BEGIN (2026-12-02 요청): 갤럭시(안드로이드)에서 화면이 휴대폰 상단바·하단 버튼 줄 밑까지 그려져 위·아래가 가려지는 문제 대응.
@@ -4522,6 +4530,33 @@ function dsxToggleTorch(){ const L=DSX_LIVE; if(!L.track) return; L.torchOn=!L.t
 // 다른 탭으로 나가면 카메라를 끈다
 function dsxLeave(){ try{ if(DSX_LIVE.stream||dsx$('dsxLive').classList.contains('show')) dsxStopLive(); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) dsxLeave(); });
+// GA-TRACK-BEGIN (2026-12-03 요청): 접속 집계 — 로그인 후 탭별 조회와 질문하기 사용 횟수를 구글 애널리틱스로 보낸다.
+// 보내는 것은 탭 이름과 횟수뿐. 매장명·담당자명·실적 숫자·질문 내용은 보내지 않는다.
+(function(){
+  var NAMES={summary:'현황판',store:'매장 검색',map:'지도',group:'그룹별 실적',opencal:'오픈계획',profit:'영업이익',desc:'성인 제품 DESCRIPTION',tenday:'텐텐데이 점검'};
+  function send(name,params){ try{ if(typeof gtag==='function') gtag('event',name,params||{}); }catch(e){} }
+  function pv(tab){ send('page_view',{page_title:NAMES[tab]||tab, page_location:location.origin+location.pathname+'#'+tab}); }
+  function activeTab(){ var p=document.querySelector('.page.active'); return p?p.id.replace('page-',''):'summary'; }
+  try{
+    var _sp=window.showPage;
+    if(typeof _sp==='function') window.showPage=function(name){ var r=_sp.apply(this,arguments); pv(name); return r; };
+    var _ea=window.enterApp;
+    if(typeof _ea==='function') window.enterApp=function(){ var r=_ea.apply(this,arguments); pv(activeTab()); return r; };
+  }catch(e){}
+  document.addEventListener('DOMContentLoaded',function(){
+    try{
+      var panel=document.getElementById('qaPanel'), body=document.getElementById('qaBody');
+      if(panel&&window.MutationObserver){
+        var wasOpen=!panel.classList.contains('qa-hide');
+        new MutationObserver(function(){ var o=!panel.classList.contains('qa-hide'); if(o&&!wasOpen) send('qa_open'); wasOpen=o; }).observe(panel,{attributes:true,attributeFilter:['class']});
+      }
+      if(body&&window.MutationObserver){
+        new MutationObserver(function(ms){ ms.forEach(function(m){ for(var i=0;i<m.addedNodes.length;i++){ var n=m.addedNodes[i]; if(n.nodeType===1&&n.classList&&n.classList.contains('qa-u')) send('qa_ask'); } }); }).observe(body,{childList:true});
+      }
+    }catch(e){}
+  });
+})();
+// GA-TRACK-END
 // QA-BEGIN ===== 포털 도우미(질문 검색) =====
 // AI가 아니다. 정해진 질문 유형(매장 실적·기본정보·순위·담당자·지역·채널·조건·영업이익·일정·상품)을
 // 사이트에 이미 들어 있는 데이터에서 찾아 그대로 보여준다. 숫자를 새로 지어내지 않고,
